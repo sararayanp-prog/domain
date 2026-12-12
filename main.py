@@ -1,7 +1,7 @@
 import os
 import re
 import uuid
-from decimal import Decimal, ROUND_UP
+from decimal import Decimal, ROUND_CEILING
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -16,12 +16,17 @@ ZERO_DECIMAL = {"JPY", "KRW"}
 THREE_DECIMAL = {"KWD", "BHD", "OMR", "JOD"}
 
 def calculate_customer_price(provider_cost, currency):
-    currency = str(currency).upper()
-    digits = 0 if currency in ZERO_DECIMAL else 3 if currency in THREE_DECIMAL else 2
-    unit = Decimal("1").scaleb(-digits)
-    return (Decimal(str(provider_cost)) * MARKUP_FACTOR).quantize(
-        unit, rounding=ROUND_UP
-    )
+    cost = Decimal(str(provider_cost))
+    if cost < 0:
+        raise ValueError("Provider cost cannot be negative.")
+
+    internal_price = cost * Decimal("1.54")
+
+    # Round UP to the smallest whole-number price ending in 99.
+    steps = ((internal_price - Decimal("99")) / Decimal("100"))
+    steps = steps.to_integral_value(rounding=ROUND_CEILING)
+
+    return Decimal("99") + (steps * Decimal("100"))
 
 class DomainSearch(BaseModel):
     domainName: str = Field(min_length=3, max_length=253)
