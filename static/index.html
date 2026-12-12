@@ -147,12 +147,41 @@ const button=document.getElementById("searchButton");
 const result=document.getElementById("result");
 const countrySelect=document.getElementById("countrySelect");
 
-try{
- const region=new Intl.Locale(navigator.language).region;
- if(region && [...countrySelect.options].some(o=>o.value===region)){
-  countrySelect.value=region;
+const timeZoneCountry = {
+ "Asia/Kolkata":"IN","Asia/Calcutta":"IN",
+ "America/New_York":"US","America/Chicago":"US",
+ "America/Denver":"US","America/Los_Angeles":"US",
+ "Europe/London":"GB","Asia/Dubai":"AE",
+ "Asia/Singapore":"SG","Australia/Sydney":"AU",
+ "Australia/Melbourne":"AU","America/Toronto":"CA",
+ "Europe/Berlin":"DE","Europe/Paris":"FR",
+ "Europe/Amsterdam":"NL","Europe/Zurich":"CH",
+ "Pacific/Auckland":"NZ","Asia/Tokyo":"JP",
+ "Asia/Shanghai":"CN","Asia/Hong_Kong":"HK",
+ "Asia/Kuala_Lumpur":"MY","Asia/Jakarta":"ID",
+ "Asia/Manila":"PH","Asia/Bangkok":"TH",
+ "Asia/Dhaka":"BD","Asia/Karachi":"PK",
+ "Asia/Kathmandu":"NP","Asia/Colombo":"LK",
+ "Asia/Riyadh":"SA","Asia/Qatar":"QA",
+ "Asia/Kuwait":"KW","Asia/Bahrain":"BH",
+ "Africa/Johannesburg":"ZA","Africa/Lagos":"NG",
+ "Africa/Nairobi":"KE","America/Sao_Paulo":"BR",
+ "America/Mexico_City":"MX","Europe/Istanbul":"TR",
+ "Africa/Cairo":"EG"
+};
+
+let detectedCountry = "IN";
+try {
+ const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+ const zoneCountry = timeZoneCountry[zone];
+ const languageRegion = new Intl.Locale(navigator.language).region;
+ if (zoneCountry && [...countrySelect.options].some(o => o.value === zoneCountry)) {
+  detectedCountry = zoneCountry;
+ } else if (languageRegion && [...countrySelect.options].some(o => o.value === languageRegion)) {
+  detectedCountry = languageRegion;
  }
-}catch(e){}
+} catch(e) {}
+countrySelect.value = detectedCountry;
 
 form.addEventListener("submit",async(event)=>{
  event.preventDefault();
