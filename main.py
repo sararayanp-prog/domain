@@ -1,44 +1,162 @@
 import os
 import re
 import uuid
+import time
 from decimal import Decimal, ROUND_CEILING
+from babel.numbers import get_territory_currencies
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 import httpx
 
-app = FastAPI(title="RAJ Domains API", version="1.1.0")
+app = FastAPI(title="RAJ Domains API", version="1.2.0")
 
 MARKUP_FACTOR = Decimal("1.54")
 
-ZERO_DECIMAL = {"JPY", "KRW"}
-THREE_DECIMAL = {"KWD", "BHD", "OMR", "JOD"}
+# Currency codes published in Razorpay's international-payment documentation.
+SUPPORTED_CURRENCIES = set("""
+AED ALL AMD AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB
+BRL BSD BTN BWP BZD CAD CHF CLP CNY COP CRC CUP CVE CZK DJF
+DKK DOP DZD EGP ETB EUR FJD GBP GHS GIP GMD GNF GTQ GYD HKD
+HNL HRK HTG HUF IDR ILS INR IQD ISK JMD JOD JPY KES KGS KHR
+KMF KRW KWD KYD KZT LAK LKR LRD LSL MAD MDL MGA MKD MMK MNT
+MOP MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PEN
+PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SCR SEK SGD SLL
+SOS SVC SZL THB TND TRY TTD TWD TZS UAH UGX USD UYU UZS
+VND VUV XAF XCD XOF XPF YER ZAR ZMW
+""".split())
+
+ZERO_DECIMAL = {
+    "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF",
+    "KRW", "PYG", "RWF", "UGX", "VND", "VUV",
+    "XAF", "XOF", "XPF"
+}
+THREE_DECIMAL = {"BHD", "IQD", "JOD", "KWD", "OMR", "TND"}
+
+_fx_cache = {}
+_fx_cache_at = 0
+FX_CACHE_SECONDS = 3600
+
+
+def get_customer_currency(country_code):
+    country_code = str(country_code or "IN").upper()
+
+    if not re.fullmatch(r"[A-Z]{2}", country_code):
+        country_code = "IN"
+
+    try:
+        currencies = get_territory_currencies(
+            country_code, tender=True
+        )
+        for currency in currencies:
+            if currency in SUPPORTED_CURRENCIES:
+                return currency
+    except Exception:
+        pass
+
+    # Safe checkout fallback if the country's currency is unsupported.
+    return "USD"
+
+
+def currency_exponent(currency):
+    if currency in ZERO_DECIMAL:
+        return 0
+    if currency in THREE_DECIMAL:
+        return 3
+    return 2
+
+
+def convert_currency_amount(amount, from_currency, to_currency, rates):
+    amount = Decimal(str(amount))
+    source = str(from_currency).upper()
+    target = str(to_currency).upper()
+
+    if source == target:
+        return amount
+
+    if source not in rates or target not in rates:
+        raise ValueError("Required exchange rate is unavailable.")
+
+    source_rate = Decimal(str(rates[source]))
+    target_rate = Decimal(str(rates[target]))
+
+    if source_rate <= 0 or target_rate <= 0:
+        raise ValueError("Invalid exchange rate.")
+
+    return amount * target_rate / source_rate
+
 
 def calculate_customer_price(provider_cost, currency):
     cost = Decimal(str(provider_cost))
     if cost < 0:
         raise ValueError("Provider cost cannot be negative.")
 
-    internal_price = cost * Decimal("1.54")
+    internal_price = cost * MARKUP_FACTOR
 
-    # Round UP to the smallest whole-number price ending in 99.
+    # Round UP to the smallest whole-number amount ending in 99.
     steps = ((internal_price - Decimal("99")) / Decimal("100"))
     steps = steps.to_integral_value(rounding=ROUND_CEILING)
 
     return Decimal("99") + (steps * Decimal("100"))
 
+
+async def get_usd_rates():
+    global _fx_cache, _fx_cache_at
+
+    now = time.monotonic()
+    if _fx_cache and now - _fx_cache_at < FX_CACHE_SECONDS:
+        return _fx_cache
+
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            response = await client.get(
+                "https://open.er-api.com/v6/latest/USD"
+            )
+            response.raise_for_status()
+            data = response.json()
+
+        if data.get("result") != "success":
+            raise ValueError("Exchange-rate service returned an invalid result.")
+
+        rates = data.get("rates", {})
+        rates["USD"] = 1
+
+        if "INR" not in rates:
+            raise ValueError("INR rate missing.")
+
+        _fx_cache = rates
+        _fx_cache_at = now
+        return rates
+
+    except Exception:
+        if _fx_cache:
+            # Use the last known successful rates only.
+            return _fx_cache
+        raise HTTPException(
+            status_code=503,
+            detail="Currency conversion is temporarily unavailable. Please try again."
+        )
+
+
 class DomainSearch(BaseModel):
     domainName: str = Field(min_length=3, max_length=253)
+    countryCode: str = Field(default="IN", min_length=2, max_length=2)
+
 
 @app.get("/health")
 def health():
     return {"status": "healthy", "platform": "RAJ Domains"}
 
+
 @app.get("/v1/domain-api/status")
 def domain_api_status():
     mode = os.getenv("DOMAIN_API_MODE", "test").lower()
-    key = os.getenv("DOMAIN_API_TEST_KEY") if mode == "test" else os.getenv("DOMAIN_API_KEY")
+    key = (
+        os.getenv("DOMAIN_API_TEST_KEY")
+        if mode == "test"
+        else os.getenv("DOMAIN_API_KEY")
+    )
     return {
         "mode": mode,
         "credentials_configured": bool(
@@ -46,14 +164,32 @@ def domain_api_status():
         )
     }
 
+
+@app.get("/v1/currency/resolve/{country_code}")
+def resolve_currency(country_code: str):
+    currency = get_customer_currency(country_code)
+    return {
+        "countryCode": country_code.upper(),
+        "currency": currency,
+        "exponent": currency_exponent(currency)
+    }
+
+
 @app.post("/v1/domains/search")
 async def search_domain(request: DomainSearch):
     domain = request.domainName.strip().lower().rstrip(".")
+
     if not re.fullmatch(
         r"(?=.{3,253}$)(?!-)[a-z0-9-]+(?:\.[a-z0-9-]+)+",
         domain
     ):
-        raise HTTPException(status_code=400, detail="Please enter a valid domain name.")
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter a valid domain name."
+        )
+
+    country_code = request.countryCode.upper()
+    customer_currency = get_customer_currency(country_code)
 
     mode = os.getenv("DOMAIN_API_MODE", "test").lower()
     bayi_id = os.getenv("DOMAIN_API_BAYI_ID")
@@ -64,17 +200,22 @@ async def search_domain(request: DomainSearch):
     )
 
     if mode not in ("test", "production"):
-        raise HTTPException(status_code=500, detail="Domain provider mode is misconfigured.")
+        raise HTTPException(
+            status_code=500,
+            detail="Domain provider mode is misconfigured."
+        )
 
     if not bayi_id or not api_key:
-        raise HTTPException(status_code=503, detail="Domain search is temporarily unavailable.")
+        raise HTTPException(
+            status_code=503,
+            detail="Domain search is temporarily unavailable."
+        )
 
     base = (
         "https://ote.domainresellerapi.com"
         if mode == "test"
         else "https://api.domainresellerapi.com"
     )
-    url = base + "/api/v1/domains/search"
 
     headers = {
         "X-API-KEY": api_key,
@@ -86,10 +227,11 @@ async def search_domain(request: DomainSearch):
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             response = await client.post(
-                url,
+                base + "/api/v1/domains/search",
                 headers=headers,
                 json={"domainName": domain}
             )
+
         response.raise_for_status()
         data = response.json()
         info = data.get("info", {})
@@ -98,33 +240,64 @@ async def search_domain(request: DomainSearch):
         result = {
             "domainName": domain,
             "status": status,
-            "available": status == "AVAILABLE"
+            "available": status == "AVAILABLE",
+            "countryCode": country_code,
+            "currency": customer_currency,
+            "currencyExponent": currency_exponent(customer_currency)
         }
 
         if status == "AVAILABLE":
             provider_cost = info.get("price")
-            currency = info.get("currency", "USD")
-            if provider_cost is None:
-                raise HTTPException(status_code=502, detail="Provider price unavailable.")
+            provider_currency = str(
+                info.get("currency", "USD")
+            ).upper()
 
-            result["sellingPrice"] = str(
-                calculate_customer_price(provider_cost, currency)
+            if provider_cost is None:
+                raise HTTPException(
+                    status_code=502,
+                    detail="Provider price unavailable."
+                )
+
+            rates = await get_usd_rates()
+
+            converted_cost = convert_currency_amount(
+                provider_cost,
+                provider_currency,
+                customer_currency,
+                rates
             )
-            result["currency"] = currency
+
+            final_price = calculate_customer_price(
+                converted_cost,
+                customer_currency
+            )
+
+            result["sellingPrice"] = str(final_price)
 
         return result
 
     except HTTPException:
         raise
     except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Domain provider timed out. Please try again.")
+        raise HTTPException(
+            status_code=504,
+            detail="Domain provider timed out. Please try again."
+        )
     except httpx.HTTPStatusError:
-        raise HTTPException(status_code=502, detail="Domain provider could not process the search.")
+        raise HTTPException(
+            status_code=502,
+            detail="Domain provider could not process the search."
+        )
     except Exception:
-        raise HTTPException(status_code=502, detail="Unable to complete domain search.")
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to complete domain search."
+        )
+
 
 @app.get("/")
 def homepage():
     return FileResponse("static/index.html")
+
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
