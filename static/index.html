@@ -223,20 +223,62 @@ form.addEventListener("submit",async(event)=>{
   card.append(top);
 
   if(data.available){
-   const price=document.createElement("div");
-   price.className="price";
-   price.textContent=new Intl.NumberFormat(undefined,{
-    style:"currency",
-    currency:data.currency,
-    minimumFractionDigits:0,
-    maximumFractionDigits:0
-   }).format(Number(data.sellingPrice));
+   const options = data.registrationOptions || [];
+   if(!options.length) throw new Error("Registration prices unavailable.");
 
-   const note=document.createElement("div");
-   note.className="note";
-   note.textContent="Final displayed price. Applicable taxes or charges, if any, will be shown before checkout.";
+   const label = document.createElement("label");
+   label.textContent = "Registration period";
+   label.style.display = "block";
+   label.style.marginTop = "18px";
+   label.style.fontWeight = "700";
 
-   card.append(price,note);
+   const selector = document.createElement("select");
+   selector.style.display = "block";
+   selector.style.width = "100%";
+   selector.style.marginTop = "8px";
+
+   const price = document.createElement("div");
+   price.className = "price";
+
+   const note = document.createElement("div");
+   note.className = "note";
+
+   const formatPrice = value => new Intl.NumberFormat(undefined,{
+    style:"currency", currency:data.currency,
+    minimumFractionDigits:0, maximumFractionDigits:0
+   }).format(Number(value));
+
+   options.forEach(item => {
+    const option = document.createElement("option");
+    option.value = String(item.period);
+    option.textContent = item.period + (
+     item.period === 1 ? " year — " : " years — "
+    ) + formatPrice(item.sellingPrice);
+    selector.append(option);
+   });
+
+   const updatePrice = () => {
+    const selected = options.find(
+     item => String(item.period) === selector.value
+    );
+    if(!selected) return;
+    price.textContent = formatPrice(selected.sellingPrice);
+    note.textContent = "Final price for " + selected.period +
+     (selected.period === 1 ? " year." : " years.") +
+     " Applicable taxes, if any, will be shown before checkout.";
+   };
+
+   selector.addEventListener("change", updatePrice);
+   label.append(selector);
+   card.append(label, price, note);
+   updatePrice();
+
+   if(data.isPremium){
+    const premiumNote = document.createElement("div");
+    premiumNote.className = "note";
+    premiumNote.textContent = "Premium domain: one-year registration only.";
+    card.append(premiumNote);
+   }
   }else{
    const note=document.createElement("div");
    note.className="note";
