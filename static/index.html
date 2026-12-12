@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>RAJ Domains — Find Your Perfect Domain</title>
+<style>
+:root{--blue:#1769e0;--dark:#172033;--muted:#65728a;--line:#e7ebf2;--bg:#f7f9fc}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--dark);background:#fff}
+header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(5%,calc((100% - 1160px)/2));gap:20px}
+.logo{font-size:25px;font-weight:800;letter-spacing:-1px;color:#152b50}
+.logo span{color:var(--blue)}
+nav{display:flex;align-items:center;gap:26px}
+nav a,.signin{font-size:14px;text-decoration:none;color:#354258}
+.signin{border:1px solid #d9e0eb;border-radius:8px;padding:10px 17px;font-weight:700}
+.hero{background:linear-gradient(135deg,#f4f8ff,#fff 65%);padding:82px 20px 74px;text-align:center}
+.eyebrow{color:var(--blue);font-size:13px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
+h1{font-size:clamp(34px,5vw,56px);letter-spacing:-2px;line-height:1.1;margin:17px auto;max-width:760px}
+.subtitle{font-size:17px;color:var(--muted);line-height:1.6;max-width:610px;margin:0 auto 30px}
+.search{display:flex;max-width:690px;margin:auto;background:white;border:1px solid #d9e1ed;border-radius:12px;padding:7px;box-shadow:0 10px 35px #17365d12}
+.search input{flex:1;min-width:0;border:0;outline:0;padding:14px;font-size:16px;color:var(--dark)}
+button{border:0;background:var(--blue);color:#fff;padding:0 25px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.65;cursor:wait}
+.hint{font-size:12px;color:#7c8799;margin-top:13px}
+#result{max-width:690px;margin:20px auto 0;text-align:left}
+.result-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 8px 24px #17365d0b}
+.result-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.domain{font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.status{font-size:12px;font-weight:700;color:#13834a;background:#e9f8ef;padding:7px 10px;border-radius:20px}
+.unavailable{color:#a23a35;background:#fff0ef}
+.price{font-size:27px;font-weight:800;margin-top:14px}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+.error{color:#a23a35;background:#fff0ef;padding:14px;border-radius:9px;font-size:14px}
+.services{max-width:1100px;margin:auto;padding:65px 22px}
+.section-title{text-align:center;font-size:30px;letter-spacing:-1px;margin:0 0 10px}
+.section-sub{text-align:center;color:var(--muted);margin:0 0 35px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{border:1px solid var(--line);border-radius:13px;padding:25px;background:#fff}
+.card-icon{font-size:26px}
+.card h3{margin:15px 0 8px;font-size:18px}
+.card p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+footer{background:#f5f7fb;padding:28px 20px;text-align:center;color:var(--muted);font-size:13px}
+@media(max-width:650px){
+ header{height:64px;padding:0 18px}
+ nav{gap:12px}nav a{display:none}
+ .hero{padding:60px 17px}
+ .subtitle{font-size:15px}
+ .search{padding:5px}
+ .search input{padding:12px 9px;font-size:14px}
+ .search button{padding:0 15px;font-size:13px}
+ .cards{grid-template-columns:1fr}
+ .services{padding:48px 18px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">RAJ<span>Domains</span></div>
+ <nav>
+  <a href="#domains">Domains</a>
+  <a href="#services">Services</a>
+  <a href="#help">Help</a>
+  <a class="signin" href="#account">Sign In</a>
+ </nav>
+</header>
+
+<main>
+<section class="hero" id="domains">
+ <div class="eyebrow">Your online identity starts here</div>
+ <h1>Find the perfect domain for your next big idea.</h1>
+ <p class="subtitle">Search for your domain name and take the first step towards building your online presence.</p>
+
+ <form class="search" id="searchForm">
+  <input id="domainInput" type="text" placeholder="Enter your domain name (e.g. mybrand.com)" autocomplete="url" required>
+  <button id="searchButton" type="submit">Search</button>
+ </form>
+ <div class="hint">Search domains · Clear pricing · Simple experience</div>
+ <div id="result" aria-live="polite"></div>
+</section>
+
+<section class="services" id="services">
+ <h2 class="section-title">Everything you need to get online</h2>
+ <p class="section-sub">Simple tools to build and grow your online presence.</p>
+ <div class="cards">
+  <article class="card"><div class="card-icon">🌐</div><h3>Domain Names</h3><p>Find a memorable name for your business, brand or personal project.</p></article>
+  <article class="card"><div class="card-icon">☁️</div><h3>Web Hosting</h3><p>A home for your website, with hosting options for your needs.</p></article>
+  <article class="card"><div class="card-icon">✉️</div><h3>Business Email</h3><p>Build trust with a professional email address using your domain.</p></article>
+  <article class="card"><div class="card-icon">🔒</div><h3>SSL Security</h3><p>Help protect your website and visitors with website security.</p></article>
+  <article class="card"><div class="card-icon">🚀</div><h3>VPS & Cloud</h3><p>Flexible infrastructure for projects as they grow.</p></article>
+  <article class="card"><div class="card-icon">🛠️</div><h3>Website Builder</h3><p>Create your online presence with easy website-building tools.</p></article>
+ </div>
+</section>
+</main>
+<footer id="help">RAJ Domains · Your online journey starts here.</footer>
+
+<script>
+const form=document.getElementById("searchForm");
+const input=document.getElementById("domainInput");
+const button=document.getElementById("searchButton");
+const result=document.getElementById("result");
+
+form.addEventListener("submit",async(event)=>{
+ event.preventDefault();
+ const domain=input.value.trim().toLowerCase();
+ if(!domain)return;
+ button.disabled=true;
+ button.textContent="Searching...";
+ result.innerHTML="";
+ try{
+  const response=await fetch("/v1/domains/search",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({domainName:domain})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Search is temporarily unavailable.");
+  const card=document.createElement("div");
+  card.className="result-card";
+  const top=document.createElement("div");
+  top.className="result-top";
+  const name=document.createElement("div");
+  name.className="domain";
+  name.textContent=data.domainName;
+  const status=document.createElement("span");
+  status.className="status"+(data.available?"":" unavailable");
+  status.textContent=data.available?"Available":"Not available";
+  top.append(name,status);
+  card.append(top);
+  if(data.available){
+   const price=document.createElement("div");
+   price.className="price";
+   price.textContent=new Intl.NumberFormat(undefined,{
+    style:"currency",currency:data.currency
+   }).format(Number(data.sellingPrice));
+   const note=document.createElement("div");
+   note.className="note";
+   note.textContent="Final displayed price. Applicable taxes or charges, if any, will be shown before checkout.";
+   card.append(price,note);
+  }else{
+   const note=document.createElement("div");
+   note.className="note";
+   note.textContent="This domain may already be registered. Try another name.";
+   card.append(note);
+  }
+  result.append(card);
+ }catch(error){
+  const message=document.createElement("div");
+  message.className="error";
+  message.textContent=error.message;
+  result.append(message);
+ }finally{
+  button.disabled=false;
+  button.textContent="Search";
+ }
+});
+</script>
+</body>
+</html>
